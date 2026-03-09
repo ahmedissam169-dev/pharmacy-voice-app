@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تسجيل بيانات الصيدليات صوتياً</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #00c87a;
+    --green-dark: #009f60;
+    --green-light: #e6fff5;
+    --bg: #f0f7f4;
+    --card: #ffffff;
+    --text: #1a2e25;
+    --muted: #6b8f7e;
+    --border: #c8e6d9;
+    --red: #e74c3c;
+    --gold: #f0a500;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    direction: rtl;
+  }
+
+  header {
+    background: linear-gradient(135deg, #00c87a 0%, #007a4c 100%);
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 4px 20px rgba(0,150,80,0.3);
+  }
+
+  header .icon { font-size: 42px; }
+  header h1 { color: white; font-size: 28px; font-weight: 900; letter-spacing: -0.5px; }
+  header p { color: rgba(255,255,255,0.85); font-size: 14px; margin-top: 2px; }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 32px 20px;
+  }
+
+  /* Voice Control Card */
+  .voice-card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 36px;
+    box-shadow: 0 8px 32px rgba(0,150,80,0.1);
+    border: 2px solid var(--border);
+    margin-bottom: 28px;
+    text-align: center;
+  }
+
+  .mic-wrapper {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+
+  .mic-btn {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, var(--green), var(--green-dark));
+    cursor: pointer;
+    font-size: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 24px rgba(0,150,80,0.4);
+    transition: all 0.3s ease;
+    position: relative;
+    outline: none;
+  }
+
+  .mic-btn:hover { transform: scale(1.05); box-shadow: 0 12px 32px rgba(0,150,80,0.5); }
+  .mic-btn.listening { background: linear-gradient(135deg, var(--red), #c0392b); animation: pulse 1.2s infinite; }
+  .mic-btn.listening::after {
+    content: '';
+    position: absolute;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    border: 3px solid rgba(231,76,60,0.4);
+    animation: ripple 1.2s infinite;
+  }
+
+  @keyframes pulse { 0%,100%{ box-shadow: 0 8px 24px rgba(231,76,60,0.4); } 50%{ box-shadow: 0 8px 36px rgba(231,76,60,0.7); } }
+  @keyframes ripple { 0%{ transform: scale(1); opacity:1; } 100%{ transform: scale(1.5); opacity:0; } }
+
+  .mic-status {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .mic-hint {
+    font-size: 14px;
+    color: var(--muted);
+    max-width: 420px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* Steps Guide */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 28px 0 0;
+  }
+
+  .step {
+    background: var(--green-light);
+    border-radius: 16px;
+    padding: 18px 14px;
+    border: 1.5px solid var(--border);
+    transition: all 0.3s;
+  }
+
+  .step.active { border-color: var(--green); background: #d0fff0; box-shadow: 0 4px 16px rgba(0,150,80,0.15); }
+  .step.done { border-color: #aaa; background: #f5f5f5; opacity: 0.6; }
+
+  .step-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--green);
+    color: white;
+    font-weight: 900;
+    font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 10px;
+  }
+
+  .step.done .step-num { background: #aaa; }
+
+  .step h3 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .step p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* Live Transcript */
+  .transcript-box {
+    background: #f8fffe;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-top: 20px;
+    min-height: 60px;
+    text-align: right;
+    font-size: 18px;
+    color: var(--text);
+    line-height: 1.7;
+    transition: border-color 0.3s;
+  }
+
+  .transcript-box.active { border-color: var(--green); background: #f0fff9; }
+  .transcript-box .placeholder { color: var(--muted); font-size: 15px; font-style: italic; }
+
+  /* Form Fields */
+  .form-card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 8px 32px rgba(0,150,80,0.08);
+    border: 2px solid var(--border);
+    margin-bottom: 28px;
+  }
+
+  .form-card h2 { font-size: 20px; font-weight: 800; margin-bottom: 24px; color: var(--text); display: flex; align-items: center; gap: 10px; }
+
+  .fields-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .field-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .field-input {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    direction: rtl;
+    transition: all 0.3s;
+    outline: none;
+    width: 100%;
+  }
+
+  .field-input:focus { border-color: var(--green); background: white; box-shadow: 0 0 0 3px rgba(0,200,120,0.1); }
+  .field-input.filled { border-color: var(--green); background: #f0fff9; }
+  .field-input::placeholder { color: #bbb; font-weight: 400; }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 14px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    padding: 14px 28px;
+    border-radius: 12px;
+    border: none;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-primary { background: linear-gradient(135deg, var(--green), var(--green-dark)); color: white; box-shadow: 0 4px 16px rgba(0,150,80,0.3); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,150,80,0.4); }
+
+  .btn-outline { background: white; color: var(--text); border: 2px solid var(--border); }
+  .btn-outline:hover { border-color: var(--green); color: var(--green); }
+
+  .btn-danger { background: white; color: var(--red); border: 2px solid #f5c6c2; }
+  .btn-danger:hover { background: #fff0ee; }
+
+  /* Table */
+  .table-card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 8px 32px rgba(0,150,80,0.08);
+    border: 2px solid var(--border);
+  }
+
+  .table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .table-header h2 { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+
+  .count-badge {
+    background: var(--green);
+    color: white;
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  thead tr { background: var(--green-light); }
+  thead th {
+    padding: 14px 16px;
+    text-align: right;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--green-dark);
+    border-bottom: 2px solid var(--border);
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  tbody tr:hover { background: #f8fffe; }
+  tbody tr:last-child { border-bottom: none; }
+
+  tbody td {
+    padding: 14px 16px;
+    vertical-align: middle;
+  }
+
+  .td-num {
+    background: var(--green);
+    color: white;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-weight: 800;
+    font-size: 14px;
+    display: inline-block;
+  }
+
+  .delete-row {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 18px;
+    color: #ccc;
+    transition: color 0.2s;
+    padding: 4px;
+  }
+  .delete-row:hover { color: var(--red); }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    color: var(--muted);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 16px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--text);
+    color: white;
+    padding: 14px 28px;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 600;
+    z-index: 1000;
+    transition: transform 0.4s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Export */
+  .export-btn {
+    background: linear-gradient(135deg, #f0a500, #d08000);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-family: 'Tajawal', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.3s;
+  }
+  .export-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(200,120,0,0.4); }
+
+  @media (max-width: 600px) {
+    .fields-grid { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    header h1 { font-size: 22px; }
+    .field-group.full { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="icon">💊</div>
+  <div>
+    <h1>تسجيل بيانات الصيدليات</h1>
+    <p>سجّل بيانات الصيدلية بصوتك بسهولة وسرعة</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Voice Card -->
+  <div class="voice-card">
+    <div class="mic-wrapper">
+      <button class="mic-btn" id="micBtn" onclick="toggleListening()" title="اضغط للتحدث">
+        🎤
+      </button>
+    </div>
+    <div class="mic-status" id="micStatus">اضغط على الميكروفون وابدأ التحدث</div>
+    <div class="mic-hint" id="micHint">قل مثلاً: "صيدلية الشفاء، قائمة رقم 5، شارع الملك فهد"</div>
+
+    <!-- Live transcript -->
+    <div class="transcript-box" id="transcriptBox">
+      <span class="placeholder">سيظهر هنا ما تقوله...</span>
+    </div>
+
+    <!-- Steps -->
+    <div class="steps">
+      <div class="step active" id="step1">
+        <div class="step-num">1</div>
+        <h3>🏥 اسم الصيدلية</h3>
+        <p>قل اسم الصيدلية بوضوح</p>
+      </div>
+      <div class="step" id="step2">
+        <div class="step-num">2</div>
+        <h3>📋 رقم القائمة</h3>
+        <p>قل "قائمة رقم" ثم الرقم</p>
+      </div>
+      <div class="step" id="step3">
+        <div class="step-num">3</div>
+        <h3>📍 المكان</h3>
+        <p>قل عنوان أو موقع الصيدلية</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Form Card -->
+  <div class="form-card">
+    <h2>📝 بيانات الصيدلية</h2>
+    <div class="fields-grid">
+      <div class="field-group">
+        <label>🏥 اسم الصيدلية</label>
+        <input class="field-input" id="nameField" placeholder="اسم الصيدلية..." type="text">
+      </div>
+      <div class="field-group">
+        <label>📋 رقم القائمة</label>
+        <input class="field-input" id="numField" placeholder="رقم القائمة..." type="text">
+      </div>
+      <div class="field-group full">
+        <label>📍 الموقع / العنوان</label>
+        <input class="field-input" id="locField" placeholder="موقع الصيدلية..." type="text">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveEntry()">💾 حفظ في القائمة</button>
+      <button class="btn btn-outline" onclick="clearForm()">🔄 مسح الحقول</button>
+      <button class="btn btn-outline" onclick="fillManually()">✏️ إدخال يدوي</button>
+    </div>
+  </div>
+
+  <!-- Table Card -->
+  <div class="table-card">
+    <div class="table-header">
+      <h2>📊 سجل الصيدليات <span class="count-badge" id="countBadge">0</span></h2>
+      <button class="export-btn" onclick="exportCSV()">📥 تصدير CSV</button>
+    </div>
+
+    <div id="tableWrap">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">🏥</div>
+        <p>لا توجد بيانات بعد. ابدأ بتسجيل أول صيدلية!</p>
+      </div>
+      <table id="dataTable" style="display:none;">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>اسم الصيدلية</th>
+            <th>رقم القائمة</th>
+            <th>الموقع</th>
+            <th>الوقت</th>
+            <th>حذف</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">✅ تم الحفظ</div>
+
+<script>
+  let recognition = null;
+  let isListening = false;
+  let entries = [];
+  let currentStep = 0;
+
+  // --- Speech Recognition Setup ---
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'ar-SA';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      isListening = true;
+      document.getElementById('micBtn').classList.add('listening');
+      document.getElementById('micStatus').textContent = '🔴 جارٍ الاستماع...';
+      document.getElementById('micHint').textContent = 'تحدث الآن بوضوح';
+      document.getElementById('transcriptBox').classList.add('active');
+    };
+
+    recognition.onresult = (event) => {
+      let interim = '';
+      let final = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const t = event.results[i][0].transcript;
+        if (event.results[i].isFinal) final += t;
+        else interim += t;
+      }
+      const display = final || interim;
+      const box = document.getElementById('transcriptBox');
+      box.innerHTML = display || '<span class="placeholder">سيظهر هنا ما تقوله...</span>';
+
+      if (final) parseVoiceInput(final.trim());
+    };
+
+    recognition.onerror = (e) => {
+      stopListening();
+      if (e.error === 'not-allowed') {
+        document.getElementById('micStatus').textContent = '⚠️ الرجاء السماح بالوصول للميكروفون';
+        document.getElementById('micHint').textContent = 'اضغط على أيقونة القفل في المتصفح واسمح بالميكروفون';
+      } else {
+        document.getElementById('micStatus').textContent = '⚠️ خطأ في التعرف على الصوت، حاول مجدداً';
+      }
+    };
+
+    recognition.onend = () => { stopListening(); };
+  } else {
+    document.getElementById('micStatus').textContent = '❌ المتصفح لا يدعم التعرف على الصوت';
+    document.getElementById('micBtn').disabled = true;
+    document.getElementById('micBtn').style.opacity = '0.4';
+    document.getElementById('micHint').textContent = 'يرجى استخدام Google Chrome للحصول على أفضل تجربة';
+  }
+
+  function toggleListening() {
+    if (!recognition) return;
+    if (isListening) { recognition.stop(); }
+    else { recognition.start(); }
+  }
+
+  function stopListening() {
+    isListening = false;
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('micStatus').textContent = 'اضغط على الميكروفون وابدأ التحدث';
+    document.getElementById('micHint').textContent = 'قل مثلاً: "صيدلية الشفاء، قائمة رقم 5، شارع الملك فهد"';
+    document.getElementById('transcriptBox').classList.remove('active');
+  }
+
+  // --- Smart Text Parser ---
+  function parseVoiceInput(text) {
+    const nameField = document.getElementById('nameField');
+    const numField = document.getElementById('numField');
+    const locField = document.getElementById('locField');
+
+    // Try to extract list number
+    const numPatterns = [
+      /قائمة\s*(?:رقم|رقم\s+)?(\d+)/i,
+      /رقم\s*(?:القائمة)?\s*(\d+)/i,
+      /(\d+)/,
+    ];
+
+    let foundNum = null;
+    for (const p of numPatterns) {
+      const m = text.match(p);
+      if (m) { foundNum = m[1]; break; }
+    }
+
+    // Try to extract location keywords
+    const locKeywords = ['شارع', 'حي', 'مدينة', 'منطقة', 'طريق', 'ميدان', 'برج', 'مول', 'سوق', 'قرب', 'بجانب', 'أمام', 'خلف', 'داخل', 'الدور', 'مقابل'];
+    let locStart = -1;
+    for (const kw of locKeywords) {
+      const idx = text.indexOf(kw);
+      if (idx !== -1 && (locStart === -1 || idx < locStart)) locStart = idx;
+    }
+
+    // Try to extract pharmacy name
+    const namePatterns = [
+      /صيدلية\s+(\S+(?:\s+\S+){0,3})/i,
+      /^([^،,\d]+?)(?:،|,|قائمة|رقم|شارع|حي|$)/i,
+    ];
+
+    let foundName = null;
+    for (const p of namePatterns) {
+      const m = text.match(p);
+      if (m) { foundName = m[1].trim(); break; }
+    }
+
+    // Fill fields intelligently
+    let filled = 0;
+
+    if (foundName && !nameField.value) {
+      nameField.value = foundName;
+      nameField.classList.add('filled');
+      filled++;
+    }
+
+    if (foundNum && !numField.value) {
+      numField.value = foundNum;
+      numField.classList.add('filled');
+      filled++;
+    }
+
+    if (locStart !== -1 && !locField.value) {
+      locField.value = text.substring(locStart).trim();
+      locField.classList.add('filled');
+      filled++;
+    }
+
+    // If single field is empty, fill it with whole text
+    const empty = [nameField, numField, locField].filter(f => !f.value);
+    if (filled === 0 && empty.length === 1) {
+      empty[0].value = text;
+      empty[0].classList.add('filled');
+    }
+
+    updateSteps();
+  }
+
+  function updateSteps() {
+    const n = document.getElementById('nameField').value;
+    const num = document.getElementById('numField').value;
+    const l = document.getElementById('locField').value;
+
+    const s1 = document.getElementById('step1');
+    const s2 = document.getElementById('step2');
+    const s3 = document.getElementById('step3');
+
+    s1.className = 'step ' + (n ? 'done' : 'active');
+    s2.className = 'step ' + (num ? 'done' : (!n ? '' : 'active'));
+    s3.className = 'step ' + (l ? 'done' : (!num ? '' : 'active'));
+  }
+
+  function saveEntry() {
+    const name = document.getElementById('nameField').value.trim();
+    const num = document.getElementById('numField').value.trim();
+    const loc = document.getElementById('locField').value.trim();
+
+    if (!name && !num && !loc) { showToast('⚠️ الرجاء إدخال بيانات أولاً', '#e74c3c'); return; }
+
+    const now = new Date();
+    const time = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+
+    entries.push({ name: name || '—', num: num || '—', loc: loc || '—', time });
+    renderTable();
+    clearForm();
+    showToast('✅ تم حفظ الصيدلية بنجاح');
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    const table = document.getElementById('dataTable');
+    const empty = document.getElementById('emptyState');
+    const badge = document.getElementById('countBadge');
+
+    badge.textContent = entries.length;
+
+    if (entries.length === 0) {
+      table.style.display = 'none';
+      empty.style.display = 'block';
+      return;
+    }
+
+    table.style.display = 'table';
+    empty.style.display = 'none';
+
+    tbody.innerHTML = entries.map((e, i) => `
+      <tr>
+        <td><span class="td-num">${i + 1}</span></td>
+        <td><strong>${e.name}</strong></td>
+        <td>${e.num}</td>
+        <td>${e.loc}</td>
+        <td style="color:var(--muted);font-size:13px;">${e.time}</td>
+        <td><button class="delete-row" onclick="deleteEntry(${i})" title="حذف">🗑️</button></td>
+      </tr>
+    `).join('');
+  }
+
+  function deleteEntry(i) {
+    entries.splice(i, 1);
+    renderTable();
+    showToast('🗑️ تم الحذف', '#666');
+  }
+
+  function clearForm() {
+    ['nameField','numField','locField'].forEach(id => {
+      const f = document.getElementById(id);
+      f.value = '';
+      f.classList.remove('filled');
+    });
+    document.getElementById('transcriptBox').innerHTML = '<span class="placeholder">سيظهر هنا ما تقوله...</span>';
+    updateSteps();
+  }
+
+  function fillManually() {
+    document.getElementById('nameField').focus();
+  }
+
+  function exportCSV() {
+    if (entries.length === 0) { showToast('⚠️ لا توجد بيانات للتصدير', '#e74c3c'); return; }
+    const header = 'اسم الصيدلية,رقم القائمة,الموقع,الوقت\n';
+    const rows = entries.map(e => `"${e.name}","${e.num}","${e.loc}","${e.time}"`).join('\n');
+    const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'صيدليات_' + new Date().toLocaleDateString('ar-SA').replace(/\//g,'-') + '.csv';
+    a.click();
+    showToast('📥 تم التصدير بنجاح');
+  }
+
+  function showToast(msg, bg = '#1a2e25') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = bg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // Mark fields as filled when typed manually
+  ['nameField','numField','locField'].forEach(id => {
+    document.getElementById(id).addEventListener('input', function() {
+      this.classList.toggle('filled', !!this.value);
+      updateSteps();
+    });
+  });
+</script>
+
+</body>
+</html>
